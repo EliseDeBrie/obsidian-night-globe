@@ -4,6 +4,7 @@
   "description": "An interactive graph of your vault's notes and links on a cinematic Earth at night.",
   "version": "2.3.0",
   "minAppVersion": "1.7.2",
-  "author": "Night Globe contributors",
+  "author": "Elise De Brie",
+  "authorUrl": "https://github.com/EliseDeBrie",
   "isDesktopOnly": true
 }

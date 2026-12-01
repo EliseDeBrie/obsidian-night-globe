@@ -1,29 +1,37 @@
 # Night Globe
 
-Night Globe puts every Markdown note in an Obsidian vault on a rotating Earth-at-night globe. Colored folders form their own clusters. Other notes are grouped by top-level folder. Connections come from Obsidian’s local index of links between existing notes.
+Explore your [Obsidian](https://obsidian.md/) vault on a rotating globe rendered with NASA’s Earth-at-night imagery. Every Markdown note is a point of light. Notes with more backlinks appear bigger, and colored folders form clusters.
+
+Night Globe runs in Obsidian Desktop and uses WebGL 2 to render the globe. It reads notes and links locally in your vault.
 
 ## Install
 
-1. Create `<vault>/.obsidian/plugins/night-globe/`.
-2. Copy `manifest.json`, `main.js`, `styles.css`, and `earth-night.jpg` into that folder.
-3. In Obsidian desktop, open **Settings → Community plugins**, refresh the installed plugins if needed, and enable **Night Globe**.
-4. Use the globe icon in the ribbon or run **Night Globe: Open world globe** from the command palette.
+1. Download the `night-globe-<version>.zip` asset from [GitHub Releases](https://github.com/EliseDeBrie/obsidian-night-globe/releases).
+2. Extract the `night-globe` folder into your vault’s `.obsidian/plugins/` directory. Check that the manifest is at `.obsidian/plugins/night-globe/manifest.json`.
+3. In Obsidian Desktop, go to **Settings → Community plugins**, refresh the installed plugins if needed, and enable **Night Globe**.
+4. Click the globe icon in the ribbon or run **Night Globe: Open world globe** from the command palette.
 
-## Controls
+To update a manual installation, replace `main.js`, `manifest.json`, and `styles.css` with the files from the new release. Disable and re-enable Night Globe to reload it. Your saved color rules stay in your vault.
 
-- Hover over a note to see its name and backlink count and highlight its links on the visible side of the globe.
-- Click a note to open it in a new tab.
-- Notes referenced by more distinct notes appear as larger points, like in Obsidian’s Graph view.
-- Drag to rotate the globe and scroll to zoom.
+## Explore
+
+- Hover over a note to see its title, backlink count, and visible connections. Click the point to open the note.
+- Drag to turn the globe and scroll to zoom. Use **Rotate** for continuous rotation and **Reset** to return to the starting view.
 - Search by note name or folder path. Press Enter to open the first result.
-- Use **Links** to toggle the background connections, **Rotate** to start or stop rotation, and **Reset** to restore the initial camera.
+- Use **Links** to toggle background connections. Direct links still light up when you hover over a note.
 
-## Path colors
+## Folder colors
 
-When [Color Folders and Files](https://github.com/Mithadon/obsidian-color-folders-files) is enabled, Night Globe automatically reads its folder and file colors. A folder color applies to notes under that folder. Changes to the sidebar colors appear within a few seconds while the globe is open.
+Night Globe automatically uses your colors from [Color Folders and Files](https://github.com/Mithadon/obsidian-color-folders-files) when that plugin is enabled. Each colored folder gets its own cluster. A file-specific color changes the point’s color while keeping it in its folder cluster.
 
-Open **Settings → Night Globe → Add rule** to add a color rule for a vault-relative path. A folder rule includes its subfolders. A rule for an individual note uses its full path including the `.md` extension and keeps the note in its folder cluster. You can also paste an Obsidian-style `path:"Work/Projects"` expression. The most specific matching rule wins, with a manual rule taking priority for the same path. Links between notes of the same color use that color, and hovering over a colored note highlights its direct links in that color.
+To set your own colors, open **Settings → Night Globe → Add rule**. Enter a vault-relative folder path or a full note path ending in `.md`. You can also paste a rule such as `path:"Work/Projects"`. The most specific path wins, and a manual rule takes priority when the path is the same.
 
-The plugin uses Obsidian’s desktop app and WebGL 2 for the Earth imagery. Notes and their links are processed locally.
+## Build from source
 
-Earth texture courtesy of NASA Earth Observatory, [Earth at Night / Black Marble 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/).
+Run `npm ci` and `npm run build` in the repository root. The build writes `main.js`, `manifest.json`, `styles.css`, and `LICENSE` to `dist/`. The built JavaScript includes the Earth texture, so an installation from the release needs only the three plugin files.
+
+## License and credits
+
+The plugin code is licensed under the [MIT License](LICENSE).
+
+Earth imagery courtesy of NASA Earth Observatory. [Earth at Night / Black Marble 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/)

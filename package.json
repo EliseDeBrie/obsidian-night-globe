@@ -1,0 +1,9 @@
+{
+  "name": "obsidian-night-globe",
+  "description": "An Earth-at-night graph for Obsidian.",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  }
+}

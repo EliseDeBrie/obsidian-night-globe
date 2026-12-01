@@ -1,4 +1,5 @@
 const VIEW_ID = "night-globe";
+const BUNDLED_EARTH_IMAGE = null;
 const RADIANS = Math.PI / 180;
 
 const vertex = [
@@ -746,9 +747,11 @@ if (typeof module === "undefined") {
       const texture = this.plugin.manifest.dir + "/earth-night.jpg";
       let imageUrl;
       try {
-        const bytes = await this.app.vault.adapter.readBinary(texture);
-        if (this.pendingOpen !== pendingOpen) return;
         const win = this.contentEl.ownerDocument.defaultView;
+        const bytes = BUNDLED_EARTH_IMAGE
+          ? Uint8Array.from(win.atob(BUNDLED_EARTH_IMAGE), character => character.charCodeAt(0))
+          : await this.app.vault.adapter.readBinary(texture);
+        if (this.pendingOpen !== pendingOpen) return;
         imageUrl = win.URL.createObjectURL(new win.Blob([bytes], { type: "image/jpeg" }));
         this.releaseImage = () => win.URL.revokeObjectURL(imageUrl);
       } catch (error) {
