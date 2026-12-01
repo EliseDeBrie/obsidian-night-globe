@@ -6,10 +6,13 @@ Night Globe runs in Obsidian Desktop and uses WebGL 2 to render the globe. It re
 
 ## Install
 
-1. Download the `night-globe-<version>.zip` asset from [GitHub Releases](https://github.com/EliseDeBrie/obsidian-night-globe/releases).
-2. Extract the `night-globe` folder into your vault’s `.obsidian/plugins/` directory. Check that the manifest is at `.obsidian/plugins/night-globe/manifest.json`.
+Open the [Night Globe listing](https://community.obsidian.md/plugins/night-globe) and select **Add to Obsidian**, then install and enable the plugin in Obsidian Desktop. Click the globe icon in the ribbon or run **Night Globe: Open world globe** from the command palette.
+
+### Manual installation
+
+1. Download `main.js`, `manifest.json`, and `styles.css` from the same [GitHub release](https://github.com/EliseDeBrie/obsidian-night-globe/releases/latest).
+2. Put the three files in `.obsidian/plugins/night-globe/` inside your vault.
 3. In Obsidian Desktop, go to **Settings → Community plugins**, refresh the installed plugins if needed, and enable **Night Globe**.
-4. Click the globe icon in the ribbon or run **Night Globe: Open world globe** from the command palette.
 
 To update a manual installation, replace `main.js`, `manifest.json`, and `styles.css` with the files from the new release. Disable and re-enable Night Globe to reload it. Your saved color rules stay in your vault.
 
@@ -29,6 +32,8 @@ To set your own colors, open **Settings → Night Globe → Add rule**. Enter a 
 ## Build from source
 
 Run `npm ci` and `npm run build` in the repository root. The build writes `main.js`, `manifest.json`, `styles.css`, and `LICENSE` to `dist/`. The built JavaScript includes the Earth texture, so an installation from the release needs only the three plugin files.
+
+To verify a downloaded release asset with [GitHub CLI](https://cli.github.com/), run `gh attestation verify main.js --repo EliseDeBrie/obsidian-night-globe`. The same command works for `manifest.json` and `styles.css`.
 
 ## License and credits
 

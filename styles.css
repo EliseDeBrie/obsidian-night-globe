@@ -1,6 +1,6 @@
-.night-globe-content {
-  padding: 0 !important;
-  overflow: hidden !important;
+.workspace-leaf-content[data-type="night-globe"] .night-globe-content {
+  padding: 0;
+  overflow: hidden;
 }
 .night-globe {
   position: relative;
@@ -24,7 +24,8 @@
 .night-globe-graph { cursor: grab; touch-action: none; }
 .night-globe-graph.has-note { cursor: pointer; }
 .night-globe-graph:active { cursor: grabbing; }
-.night-globe [hidden] { display: none !important; }
+.night-globe .night-globe-tooltip[hidden],
+.night-globe .night-globe-status[hidden] { display: none; }
 
 .night-globe-panel {
   position: absolute;

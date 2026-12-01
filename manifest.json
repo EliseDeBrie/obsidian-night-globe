@@ -2,7 +2,7 @@
   "id": "night-globe",
   "name": "Night Globe",
   "description": "An interactive graph of your vault's notes and links on a cinematic Earth at night.",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "minAppVersion": "1.7.2",
   "author": "Elise De Brie",
   "authorUrl": "https://github.com/EliseDeBrie",
