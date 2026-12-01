@@ -142,11 +142,20 @@ const GROUP_ANCHORS = [[39, -78], [43, 8], [-15, -54], [8, 40], [29, 116], [-29,
 const DOT_COLORS = ["#8cd4ff", "#f2c16b"];
 const DEFAULT_LINK = "#6fa4da";
 const DEFAULT_HIGHLIGHT = "#ffd176";
+const SIDEBAR_COLOR_PLUGIN = "color-folders-files";
 const EMPTY_GRAPH = { nodes: [], edges: [], neighbors: [], edgeColors: new Map(), pointColors: new Map() };
 
 function normalizeRulePath(input) {
   return input.trim().replace(/^path:\s*/i, "").replace(/^"|"$/g, "")
     .replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+}
+
+function sidebarColorRules(data) {
+  const isHexColor = color => typeof color === "string" && /^#[\da-f]{6}$/i.test(color);
+  return Object.entries(data?.styles ?? {}).flatMap(([path, style]) => {
+    const color = isHexColor(style?.backgroundColor) ? style.backgroundColor : style?.textColor;
+    return path && isHexColor(color) ? [{ path, color: color.toLowerCase() }] : [];
+  });
 }
 
 function buildGraph(files, resolvedLinks, colorRules = []) {
@@ -176,12 +185,15 @@ function buildGraph(files, resolvedLinks, colorRules = []) {
   const edges = [];
   const edgeColors = new Map();
   const neighbors = nodes.map(() => new Set());
+  const backlinks = new Uint32Array(nodes.length);
   for (const [sourcePath, targets] of Object.entries(resolvedLinks)) {
     const source = byPath.get(sourcePath);
     if (source === undefined) continue;
     for (const targetPath of Object.keys(targets)) {
       const target = byPath.get(targetPath);
-      if (target === undefined || source === target || neighbors[source].has(target)) continue;
+      if (target === undefined || source === target) continue;
+      backlinks[target]++;
+      if (neighbors[source].has(target)) continue;
       const edge = [source, target];
       edges.push(edge);
       const ruleColor = nodes[source].ruleColor;
@@ -218,7 +230,7 @@ function buildGraph(files, resolvedLinks, colorRules = []) {
       node.y = sinLat * center + cosLat * north;
       node.z = cosLat * cosLon * center - sinLon * east - sinLat * cosLon * north;
       node.color = node.ruleColor ?? DOT_COLORS[groupIndex % DOT_COLORS.length];
-      node.radius = Math.min(3.35, 1.25 + Math.log2(1 + neighbors[byPath.get(node.path)].size) * 0.35);
+      node.radius = Math.min(8, 1.25 + Math.sqrt(backlinks[byPath.get(node.path)]));
     });
   });
   const pointColors = new Map();
@@ -364,11 +376,11 @@ function mountGlobe(container, { imageUrl, openNote }) {
   function findPoint(point) {
     if (!point || !ready) return -1;
     let nearest = -1;
-    let distance = 9 ** 2;
+    let distance = Infinity;
     positions.forEach((position, index) => {
       if (position.depth <= 0.07 || (matches && !matches.has(index))) return;
       const delta = (position.x - point.x) ** 2 + (position.y - point.y) ** 2;
-      if (delta < distance) {
+      if (delta < distance && delta <= Math.max(9, position.radius + 3) ** 2) {
         distance = delta;
         nearest = index;
       }
@@ -621,7 +633,7 @@ if (typeof module === "undefined") {
       this.containerEl.empty();
       new Setting(this.containerEl)
         .setName("Kleurregels")
-        .setDesc("Kies een kleur voor een mappad of voor een volledige notitie inclusief .md. Een specifiekere regel krijgt voorrang.")
+        .setDesc("Night Globe neemt de kleuren over van Color Folders and Files. Je kunt zelf extra regels toevoegen voor een mappad of voor een notitie inclusief .md. Een specifiekere regel heeft voorrang.")
         .addButton(control => control.setButtonText("Regel toevoegen").onClick(() => {
           this.plugin.setColorRules([...this.plugin.settings.colorRules, { path: "", color: "#67d6ca" }]);
           this.display();
@@ -721,6 +733,8 @@ if (typeof module === "undefined") {
         typeof rule?.path === "string" && /^#[\da-f]{6}$/i.test(rule.color)
       ).map(rule => ({ path: normalizeRulePath(rule.path), color: rule.color.toLowerCase() })) : [];
       this.settings = { ...saved, colorRules };
+      this.sidebarColors = [];
+      await this.syncSidebarColors();
       this.addSettingTab(new NightGlobeSettings(this.app, this));
       this.registerView(VIEW_ID, leaf => new NightGlobeView(leaf, this));
       this.addRibbonIcon("globe", "Open Night Globe", () => void this.openGlobe());
@@ -733,13 +747,42 @@ if (typeof module === "undefined") {
         this.registerEvent(this.app.vault.on(event, update));
       }
       this.registerEvent(this.app.metadataCache.on("resolved", update));
+      this.registerInterval(window.setInterval(() => {
+        if (this.app.workspace.getLeavesOfType(VIEW_ID).length) void this.syncSidebarColors();
+      }, 2500));
     }
     onunload() {
       clearTimeout(this.refreshTimer);
       this.app.workspace.detachLeavesOfType(VIEW_ID);
     }
     readGraph() {
-      return buildGraph(this.app.vault.getMarkdownFiles(), this.app.metadataCache.resolvedLinks, this.settings.colorRules);
+      const rules = [...this.sidebarColors, ...this.settings.colorRules];
+      return buildGraph(this.app.vault.getMarkdownFiles(), this.app.metadataCache.resolvedLinks, rules);
+    }
+    async syncSidebarColors() {
+      if (this.syncingSidebarColors) return;
+      this.syncingSidebarColors = true;
+      try {
+        const { adapter, configDir } = this.app.vault;
+        const enabledPath = configDir + "/community-plugins.json";
+        const colorsPath = configDir + "/plugins/" + SIDEBAR_COLOR_PLUGIN + "/data.json";
+        const stats = await Promise.all([adapter.stat(enabledPath), adapter.stat(colorsPath)]);
+        const signature = JSON.stringify(stats.map(stat => stat && [stat.mtime, stat.size]));
+        if (signature === this.sidebarColorSignature) return;
+        const enabled = stats[0] && JSON.parse(await adapter.read(enabledPath));
+        const rules = Array.isArray(enabled) && enabled.includes(SIDEBAR_COLOR_PLUGIN) && stats[1]
+          ? sidebarColorRules(JSON.parse(await adapter.read(colorsPath))) : [];
+        this.sidebarColorSignature = signature;
+        if (JSON.stringify(rules) === JSON.stringify(this.sidebarColors)) return;
+        this.sidebarColors = rules;
+        this.refreshViews();
+      } catch (error) {
+        // A settings file can be replaced while another plugin saves it. Retry on the next interval.
+        if (!this.sidebarColorError) console.warn("Night Globe: could not read sidebar colors", error);
+        this.sidebarColorError = true;
+      } finally {
+        this.syncingSidebarColors = false;
+      }
     }
     refreshViews() {
       const leaves = this.app.workspace.getLeavesOfType(VIEW_ID);
