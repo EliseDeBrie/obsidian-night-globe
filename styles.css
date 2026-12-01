@@ -90,6 +90,11 @@
   overflow-wrap: anywhere;
   z-index: 2;
 }
+.night-globe-tooltip-backlinks {
+  margin-top: 2px;
+  color: #b1c2d7;
+  font-size: 11px;
+}
 .night-globe-toolbar {
   position: absolute;
   display: flex;
