@@ -140,16 +140,29 @@ const INITIAL_PITCH = 21 * RADIANS;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const GROUP_ANCHORS = [[39, -78], [43, 8], [-15, -54], [8, 40], [29, 116], [-29, 145], [16, -142]];
 const DOT_COLORS = ["#8cd4ff", "#f2c16b"];
-const EMPTY_GRAPH = { nodes: [], edges: [], neighbors: [] };
+const DEFAULT_LINK = "#6fa4da";
+const DEFAULT_HIGHLIGHT = "#ffd176";
+const EMPTY_GRAPH = { nodes: [], edges: [], neighbors: [], edgeColors: new Map(), pointColors: new Map() };
 
-function buildGraph(files, resolvedLinks) {
+function normalizeRulePath(input) {
+  return input.trim().replace(/^path:\s*/i, "").replace(/^"|"$/g, "")
+    .replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+}
+
+function buildGraph(files, resolvedLinks, colorRules = []) {
+  const rules = colorRules.slice().reverse().filter(rule => rule.path).map(rule => ({
+    path: rule.path.toLocaleLowerCase(), color: rule.color
+  })).sort((a, b) => b.path.length - a.path.length);
   const nodes = files.map(file => {
     const slash = file.path.indexOf("/");
+    const path = file.path.toLocaleLowerCase();
+    const rule = rules.find(({ path: rulePath }) => path === rulePath || path.startsWith(rulePath + "/"));
     return {
       path: file.path,
       name: file.basename,
       folder: slash === -1 ? "" : file.path.slice(0, slash),
-      searchable: file.path.slice(0, -3).toLocaleLowerCase()
+      searchable: path.slice(0, -3),
+      ruleColor: rule?.color
     };
   }).sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
   const byPath = new Map();
@@ -161,6 +174,7 @@ function buildGraph(files, resolvedLinks) {
   });
 
   const edges = [];
+  const edgeColors = new Map();
   const neighbors = nodes.map(() => new Set());
   for (const [sourcePath, targets] of Object.entries(resolvedLinks)) {
     const source = byPath.get(sourcePath);
@@ -168,7 +182,12 @@ function buildGraph(files, resolvedLinks) {
     for (const targetPath of Object.keys(targets)) {
       const target = byPath.get(targetPath);
       if (target === undefined || source === target || neighbors[source].has(target)) continue;
-      edges.push([source, target]);
+      const edge = [source, target];
+      edges.push(edge);
+      const ruleColor = nodes[source].ruleColor;
+      const color = ruleColor && nodes[target].ruleColor === ruleColor ? ruleColor : DEFAULT_LINK;
+      if (!edgeColors.has(color)) edgeColors.set(color, []);
+      edgeColors.get(color).push(edge);
       neighbors[source].add(target);
       neighbors[target].add(source);
     }
@@ -198,11 +217,16 @@ function buildGraph(files, resolvedLinks) {
       node.x = cosLat * sinLon * center + cosLon * east - sinLat * sinLon * north;
       node.y = sinLat * center + cosLat * north;
       node.z = cosLat * cosLon * center - sinLon * east - sinLat * cosLon * north;
-      node.color = groupIndex % DOT_COLORS.length;
+      node.color = node.ruleColor ?? DOT_COLORS[groupIndex % DOT_COLORS.length];
       node.radius = Math.min(3.35, 1.25 + Math.log2(1 + neighbors[byPath.get(node.path)].size) * 0.35);
     });
   });
-  return { nodes, edges, neighbors };
+  const pointColors = new Map();
+  nodes.forEach((node, index) => {
+    if (!pointColors.has(node.color)) pointColors.set(node.color, []);
+    pointColors.get(node.color).push(index);
+  });
+  return { nodes, edges, neighbors, edgeColors, pointColors };
 }
 
 function projectNodes(nodes, view, positions) {
@@ -365,33 +389,40 @@ function mountGlobe(container, { imageUrl, openNote }) {
     ctx.arc(position.x, position.y, radius, 0, 2 * Math.PI);
   }
 
-  function drawLinks(hover, neighbors) {
+  function drawLinks(hover, neighbors, highlightColor) {
     if (showLinks) {
-      ctx.beginPath();
-      for (const [a, b] of graph.edges) {
-        if (!matches || matches.has(a) || matches.has(b)) pathLine(a, b);
-      }
       const opacity = Math.min(0.22, 3 / Math.sqrt(Math.max(1, graph.edges.length)));
       ctx.lineWidth = 0.65;
-      ctx.strokeStyle = "rgba(111, 164, 218, " + (hover === -1 ? opacity : opacity * 0.45) + ")";
-      ctx.stroke();
+      ctx.globalAlpha = hover === -1 ? opacity : opacity * 0.45;
+      for (const [color, edges] of graph.edgeColors) {
+        ctx.beginPath();
+        for (const [a, b] of edges) {
+          if (!matches || matches.has(a) || matches.has(b)) pathLine(a, b);
+        }
+        ctx.strokeStyle = color;
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
     }
     if (hover === -1) return;
     ctx.beginPath();
     for (const neighbor of neighbors) pathLine(hover, neighbor);
     ctx.lineWidth = 1.15;
-    ctx.strokeStyle = "rgba(255, 199, 104, 0.88)";
+    ctx.strokeStyle = highlightColor;
+    ctx.globalAlpha = 0.88;
     ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
-  function drawPoints(hover, neighbors) {
-    for (const [color, fill] of DOT_COLORS.entries()) {
+  function drawPoints(hover, neighbors, highlightColor) {
+    for (const [color, indices] of graph.pointColors) {
       ctx.beginPath();
-      positions.forEach((position, index) => {
-        if (position.depth > 0.04 && graph.nodes[index].color === color) dot(position);
-      });
+      for (const index of indices) {
+        const position = positions[index];
+        if (position.depth > 0.04) dot(position);
+      }
       ctx.globalAlpha = matches || hover !== -1 ? 0.24 : 0.82;
-      ctx.fillStyle = fill;
+      ctx.fillStyle = color;
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -406,8 +437,8 @@ function mountGlobe(container, { imageUrl, openNote }) {
       if (position.depth <= 0.04) continue;
       dot(position, index === hover ? Math.max(4.7, position.radius + 2.2) : position.radius + 0.7);
     }
-    ctx.fillStyle = "#ffd176";
-    ctx.shadowColor = "#ffbd4c";
+    ctx.fillStyle = highlightColor;
+    ctx.shadowColor = highlightColor;
     ctx.shadowBlur = hover === -1 ? 0 : 8;
     ctx.fill();
     ctx.shadowBlur = 0;
@@ -443,11 +474,12 @@ function mountGlobe(container, { imageUrl, openNote }) {
     ready = true;
     highlighted = !drag && focusedResult !== -1 ? focusedResult : findPoint(pointer);
     const neighbors = graph.neighbors[highlighted];
+    const highlightColor = graph.nodes[highlighted]?.ruleColor ?? DEFAULT_HIGHLIGHT;
     if (ctx) {
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
       ctx.clearRect(0, 0, width, height);
-      drawLinks(highlighted, neighbors);
-      drawPoints(highlighted, neighbors);
+      drawLinks(highlighted, neighbors, highlightColor);
+      drawPoints(highlighted, neighbors, highlightColor);
     }
     overlay.classList.toggle("has-note", highlighted !== -1 && !drag);
     tooltip.hidden = highlighted === -1 || positions[highlighted].depth <= 0.04;
@@ -577,7 +609,59 @@ if (typeof module === "undefined") {
   window.mountNightGlobe = mountGlobe;
   window.buildNightGlobeGraph = buildGraph;
 } else {
-  const { ItemView, Notice, Plugin } = require("obsidian");
+  const { ItemView, Notice, Plugin, PluginSettingTab, Setting } = require("obsidian");
+
+  class NightGlobeSettings extends PluginSettingTab {
+    constructor(app, plugin) {
+      super(app, plugin);
+      this.plugin = plugin;
+    }
+
+    display() {
+      this.containerEl.empty();
+      new Setting(this.containerEl)
+        .setName("Kleurregels")
+        .setDesc("Kies een kleur voor een mappad of voor een volledige notitie inclusief .md. Een specifiekere regel krijgt voorrang.")
+        .addButton(control => control.setButtonText("Regel toevoegen").onClick(() => {
+          this.plugin.setColorRules([...this.plugin.settings.colorRules, { path: "", color: "#67d6ca" }]);
+          this.display();
+          this.containerEl.querySelector(".night-globe-rule:last-child input[type=text]")?.focus();
+        }));
+
+      this.plugin.settings.colorRules.forEach((rule, index) => {
+        const change = patch => {
+          const rules = this.plugin.settings.colorRules.map((current, position) =>
+            index === position ? { ...current, ...patch } : current
+          );
+          this.plugin.setColorRules(rules);
+        };
+        const row = new Setting(this.containerEl)
+          .setClass("night-globe-rule")
+          .setName("Pad " + (index + 1))
+          .addText(control => {
+            control.setValue(rule.path).setPlaceholder("Work/Projects");
+            control.inputEl.setAttribute("aria-label", "Map- of notitiepad " + (index + 1));
+            const save = () => {
+              const path = normalizeRulePath(control.getValue());
+              control.setValue(path);
+              change({ path });
+            };
+            control.inputEl.addEventListener("change", save);
+            control.inputEl.addEventListener("keydown", event => {
+              if (event.key === "Enter") control.inputEl.blur();
+            });
+          })
+          .addColorPicker(control => {
+            control.setValue(rule.color).onChange(color => change({ color }));
+          })
+          .addButton(control => control.setButtonText("Verwijderen").onClick(() => {
+            this.plugin.setColorRules(this.plugin.settings.colorRules.filter((_, position) => position !== index));
+            this.display();
+          }));
+        row.controlEl.querySelector('input[type="color"]')?.setAttribute("aria-label", "Kleur voor pad " + (index + 1));
+      });
+    }
+  }
 
   class NightGlobeView extends ItemView {
     constructor(leaf, plugin) {
@@ -631,18 +715,19 @@ if (typeof module === "undefined") {
   }
 
   module.exports = class NightGlobePlugin extends Plugin {
-    onload() {
+    async onload() {
+      const saved = await this.loadData();
+      const colorRules = Array.isArray(saved?.colorRules) ? saved.colorRules.filter(rule =>
+        typeof rule?.path === "string" && /^#[\da-f]{6}$/i.test(rule.color)
+      ).map(rule => ({ path: normalizeRulePath(rule.path), color: rule.color.toLowerCase() })) : [];
+      this.settings = { ...saved, colorRules };
+      this.addSettingTab(new NightGlobeSettings(this.app, this));
       this.registerView(VIEW_ID, leaf => new NightGlobeView(leaf, this));
       this.addRibbonIcon("globe", "Open Night Globe", () => void this.openGlobe());
       this.addCommand({ id: "open", name: "Open world globe", callback: () => void this.openGlobe() });
       const update = () => {
         clearTimeout(this.refreshTimer);
-        this.refreshTimer = setTimeout(() => {
-          const leaves = this.app.workspace.getLeavesOfType(VIEW_ID);
-          if (!leaves.length) return;
-          const graph = this.readGraph();
-          for (const leaf of leaves) leaf.view.setGraph(graph);
-        }, 180);
+        this.refreshTimer = setTimeout(() => this.refreshViews(), 180);
       };
       for (const event of ["create", "delete", "rename"]) {
         this.registerEvent(this.app.vault.on(event, update));
@@ -654,7 +739,22 @@ if (typeof module === "undefined") {
       this.app.workspace.detachLeavesOfType(VIEW_ID);
     }
     readGraph() {
-      return buildGraph(this.app.vault.getMarkdownFiles(), this.app.metadataCache.resolvedLinks);
+      return buildGraph(this.app.vault.getMarkdownFiles(), this.app.metadataCache.resolvedLinks, this.settings.colorRules);
+    }
+    refreshViews() {
+      const leaves = this.app.workspace.getLeavesOfType(VIEW_ID);
+      if (!leaves.length) return;
+      const graph = this.readGraph();
+      for (const leaf of leaves) leaf.view.setGraph(graph);
+    }
+    setColorRules(colorRules) {
+      this.settings = { ...this.settings, colorRules };
+      this.refreshViews();
+      const snapshot = this.settings;
+      this.saveQueue = (this.saveQueue ?? Promise.resolve()).then(() => this.saveData(snapshot)).catch(error => {
+        console.warn("Night Globe: could not save colors", error);
+        new Notice("De kleurregels konden niet worden opgeslagen.");
+      });
     }
     async openGlobe() {
       const workspace = this.app.workspace;

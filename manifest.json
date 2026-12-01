@@ -2,7 +2,7 @@
   "id": "night-globe",
   "name": "Night Globe",
   "description": "An interactive graph of your vault's notes and links on a cinematic Earth at night.",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "minAppVersion": "1.7.2",
   "author": "Night Globe contributors",
   "isDesktopOnly": true

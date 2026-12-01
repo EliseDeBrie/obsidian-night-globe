@@ -17,6 +17,10 @@ Night Globe puts every Markdown note in an Obsidian vault on a rotating Earth-at
 - Search by note name or folder path. Press Enter to open the first result.
 - Use **Links** to toggle the background connections, **Draaien** to start or stop rotation, and **Reset** to restore the initial camera.
 
+## Path colors
+
+Open **Settings → Night Globe → Regel toevoegen** to add a color rule for a vault-relative path. A folder rule includes its subfolders. A rule for an individual note uses its full path including the `.md` extension. You can also paste an Obsidian-style `path:"Work/Projects"` expression. The most specific matching rule wins. Links between notes of the same color use that color, and hovering over a colored note highlights its direct links in that color.
+
 The plugin uses Obsidian’s desktop app and WebGL 2 for the Earth imagery. Notes and their links are processed locally.
 
 Earth texture courtesy of NASA Earth Observatory, [Earth at Night / Black Marble 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/).
