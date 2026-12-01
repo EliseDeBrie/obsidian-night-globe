@@ -371,8 +371,9 @@ function mountGlobe(container, { imageUrl, openNote }) {
       for (const [a, b] of graph.edges) {
         if (!matches || matches.has(a) || matches.has(b)) pathLine(a, b);
       }
+      const opacity = Math.min(0.22, 3 / Math.sqrt(Math.max(1, graph.edges.length)));
       ctx.lineWidth = 0.65;
-      ctx.strokeStyle = hover === -1 ? "rgba(111, 164, 218, 0.22)" : "rgba(111, 164, 218, 0.09)";
+      ctx.strokeStyle = "rgba(111, 164, 218, " + (hover === -1 ? opacity : opacity * 0.45) + ")";
       ctx.stroke();
     }
     if (hover === -1) return;
